@@ -154,6 +154,54 @@ async function untouched(db: Db): Promise<boolean> {
   return row.n === 0
 }
 
+// The catalogue this build ships: the UK table (CoFID). A phone set up with an older build still
+// holds the US one (USDA). On start, bring the UK foods in from the shipped catalogue and take out
+// the US foods nothing of the person's points at. Diary entries keep their own numbers either way.
+const CATALOGUE = 'cofid:%'
+
+async function switchCatalogue(h: DbHandle): Promise<void> {
+  const d = h.db as unknown as { session: { all: (q: unknown) => Promise<Record<string, unknown>[]> } }
+  const { sql } = await import('drizzle-orm')
+  const [state] = await d.session.all(
+    sql`select exists(select 1 from foods where source = 'csv' and source_id like ${CATALOGUE}) as uk, exists(select 1 from foods where source = 'usda') as us`,
+  )
+  if (state.uk && !state.us) return
+  const packed = await seed()
+  if (!packed) return
+  onStep('catalogue')
+  let from: PGlite | null = null
+  try {
+    from = new PGlite({ extensions: { pg_trgm }, loadDataDir: packed })
+    await from.waitReady
+    const has = await from.query<{ n: number }>(`select count(*)::int as n from foods where source = 'csv' and source_id like '${CATALOGUE}'`)
+    // only switch when the shipped catalogue really is the UK one
+    if (!has.rows[0]?.n) return
+    if (!state.uk) {
+      const step = 400
+      for (let at = 0; ; at += step) {
+        const part = await from.query<{ j: string | null }>(
+          `select json_agg(to_jsonb(f) - 'import_run_id' - 'created_by')::text as j from (select * from foods where source = 'csv' and source_id like '${CATALOGUE}' order by source_id limit ${step} offset ${at}) f`,
+        )
+        const j = part.rows[0]?.j
+        if (!j) break
+        await d.session.all(sql`insert into foods select * from json_populate_recordset(null::foods, ${j}::json) on conflict (source, source_id) do nothing`)
+      }
+    }
+    await d.session.all(sql`delete from foods f where f.source = 'usda'
+      and not exists (select 1 from diary_entries e where e.food_id = f.id)
+      and not exists (select 1 from recipe_ingredients r where r.food_id = f.id)
+      and not exists (select 1 from favourite_foods v where v.food_id = f.id)
+      and not exists (select 1 from user_servings u where u.food_id = f.id)
+      and not exists (select 1 from saved_meals m where m.items::text like '%' || f.id::text || '%')`)
+    mark('catalogue switched')
+  } catch (e) {
+    console.error('switching the food table:', (e as Error).message)
+  } finally {
+    await from?.close().catch(() => {})
+    onStep('ready')
+  }
+}
+
 export async function createDb(): Promise<DbHandle> {
   onStep('opening')
   const fresh = !(await exists())
@@ -180,6 +228,7 @@ export async function createDb(): Promise<DbHandle> {
       return again
     }
   }
+  await switchCatalogue(h)
   return h
 }
 

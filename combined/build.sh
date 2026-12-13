@@ -18,7 +18,8 @@ if [ -z "${SKIP_NUTRITION:-}" ]; then
   [ -d node_modules ] || npm ci --no-audit --no-fund
   # Next.js normally writes this file itself; the local build copies it, so it has to exist first
   [ -f next-env.d.ts ] || printf '/// <reference types="next" />\n/// <reference types="next/image-types/global" />\n' > next-env.d.ts
-  node scripts/local/build.mjs
+  # the UK food table (CoFID) in place of the US one, see nutrition/scripts/local/seed.ts
+  LOCAL_FOODS=uk SEED_SKIP_USDA=1 node scripts/local/build.mjs
 fi
 
 # openGym: the normal web build. Its base is './', so it works under /gym/ as it is.

@@ -12,7 +12,8 @@ import { FoodBatcher, finishRun, openDb, startRun, streamJsonArray } from './imp
 const SEED = path.join(process.cwd(), 'seed')
 const { db, close } = await openDb()
 try {
-  const usdaFile = (await readdir(SEED)).find((f) => f.startsWith('usda-foundation-'))
+  // SEED_SKIP_USDA=1: the Gym & Food phone build ships the UK table (CoFID) in its place
+  const usdaFile = process.env.SEED_SKIP_USDA === '1' ? undefined : (await readdir(SEED)).find((f) => f.startsWith('usda-foundation-'))
   if (usdaFile) {
     const runId = await startRun(db, 'usda', usdaFile, /(\d{4}-\d{2}-\d{2})/.exec(usdaFile)?.[1] ?? null)
     const batch = new FoodBatcher(db, runId)

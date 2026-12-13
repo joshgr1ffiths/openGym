@@ -23,6 +23,15 @@ const run = (script: string, ...args: string[]) => execFileSync('npx', ['tsx', s
 // SEED_KEEP=1 packs a database that is already filled (after a failed run)
 const filled = process.env.SEED_KEEP === '1'
 if (!filled) run('scripts/seed.ts')
+// Gym & Food: the UK food table, McCance and Widdowson's CoFID 2021 (Open Government Licence v3.0),
+// converted by scripts/import/cofid-csv.ts. LOCAL_FOODS=uk (combined/build.sh) also leaves USDA out.
+if (!filled && process.env.LOCAL_FOODS === 'uk') {
+  run('scripts/import/csv.ts', 'seed/cofid-2021.csv', '--id=cofid', '--per=g', '--lang=en',
+    "--name=McCance and Widdowson's The Composition of Foods Integrated Dataset 2021 (UK)",
+    '--license=OGL-UK-3.0',
+    '--attribution=Public Health England (2021) McCance and Widdowson\'s The Composition of Foods Integrated Dataset. Contains public sector information licensed under the Open Government Licence v3.0.',
+    '--url=https://www.gov.uk/government/publications/composition-of-foods-integrated-dataset-cofid')
+}
 const imports = path.join(process.cwd(), 'imports')
 if (!filled && existsSync(imports)) {
   const files = await readdir(imports)
