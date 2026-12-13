@@ -54,6 +54,7 @@ else render()
 // The photos and videos of custom exercises, in every build (the phone and the demo included):
 // uploads of what the server lacks, the local clean-up, and the plan's files kept offline.
 startMediaSync(useStore)
+if (STANDALONE) import('./lib/gf-gyms.js').then(m => m.seedGyms(useStore)).catch(() => {})
 
 // Android 15 does not resize the page for the soft keyboard; the app says how much it covers and
 // this keeps the focused field above it. Idle everywhere else.
