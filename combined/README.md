@@ -21,12 +21,13 @@ bash combined/build.sh            # writes combined/site/
 
 Needs Node 22. The output is about 14,000 files (Cloudflare Pages allows 20,000 on the free plan).
 
-## Cloudflare Pages settings
+## Cloudflare (Workers, connected to GitHub)
 
 | Setting | Value |
 |---|---|
+| Project name | `gymfood` (must match `name` in `/wrangler.jsonc`) |
 | Build command | `bash combined/build.sh` |
-| Build output directory | `combined/site` |
-| Environment variable | `NODE_VERSION` = `22` |
+| Deploy command | `npx wrangler deploy` |
 
+`/wrangler.jsonc` serves `combined/site` as static assets, with no Worker code.
 `_redirects` and `_headers` here are copied into the site by the build.

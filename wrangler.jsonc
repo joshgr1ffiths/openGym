@@ -1,0 +1,13 @@
+// The combined app as a Worker with static assets only (no Worker code): Cloudflare's
+// Git-connected build runs `bash combined/build.sh`, then `npx wrangler deploy` uploads
+// combined/site. See combined/README.md.
+{
+  "name": "gymfood",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./combined/site",
+    // /add serves add.html, as the exported pages expect
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "404-page"
+  }
+}
