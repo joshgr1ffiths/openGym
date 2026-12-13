@@ -13,6 +13,7 @@ import { TutorialsPage } from './Tutorials'
 import { IS_LOCAL } from '@/lib/client/local'
 import { saveFromApi } from '@/lib/client/saveFile'
 import { PhoneBackup } from './PhoneBackup'
+import { EatBackSection } from '@/components/EatBackSection'
 import { LookPage, NotificationsPage, TodaySettingsPage, StatsSettingsPage } from './personal'
 import { usePatchMe } from './usePatchMe'
 import { PlanPage } from './plan'
@@ -105,6 +106,7 @@ function TargetsPage() {
   return (
     <>
       {r.data ? <TargetsForm key={JSON.stringify(r.data.base ?? r.data.current)} current={r.data.base ?? r.data.current} history={r.data.history} kj={user.energyUnit === 'kj'} /> : <div className="sect-b skeleton mb-5" style={{ height: 330 }} />}
+      {IS_LOCAL && <EatBackSection />}
       {r.data && <DayTargetsSection base={r.data.base ?? r.data.current} />}
       {r.data && <MealSplitSection base={r.data.base ?? r.data.current} />}
       <Section>

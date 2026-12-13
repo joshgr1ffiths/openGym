@@ -1,7 +1,9 @@
 'use client'
 // The weekly check-in: what you really burn, why the number is what it is, and new targets to
 // accept, edit or skip. Nothing changes until you say so.
-import { useState } from 'react'
+import Link from 'next/link'
+import { useEffect, useState } from 'react'
+import { readEatBack } from '@/lib/client/eatBack'
 import { useApp } from '@/components/AppProvider'
 import Icon from '@/components/Icon'
 import { LineChart } from '@/components/LineChart'
@@ -53,6 +55,9 @@ export default function CheckInPage() {
   const [busy, setBusy] = useState(false)
   const [editing, setEditing] = useState<Macro | null>(null)
   const s = r.data
+  // Gym & Food: eat-back moves the target every day, so the check-in waits (lib/client/eatBack.ts)
+  const [eatingBack, setEatingBack] = useState(false)
+  useEffect(() => setEatingBack(readEatBack().on), [])
 
   async function patchCheckIn(next: { kgPerWeek?: number; pctPerWeek?: number; paused?: boolean; taper?: boolean }) {
     try {
@@ -96,6 +101,12 @@ export default function CheckInPage() {
   return (
     <>
       <Header title={t('checkin.title')} back={{ label: t('tab.insights'), to: '/stats' }} />
+      {eatingBack && (
+        <Link href="/settings/targets" className="banner info" role="note">
+          <Icon name="flame" />
+          <span>Paused while exercise calories are eaten back. Turn that off in Settings, Targets to let the check-in adjust your target again.</span>
+        </Link>
+      )}
       {r.error && <ErrorBox error={r.error} onRetry={r.reload} t={t} />}
       {!s && !r.error && <><Skeleton h={160} /><Skeleton h={120} /></>}
 

@@ -21,6 +21,8 @@ import { WhatsNew } from '@/components/WhatsNew'
 import { UpdateCard } from '@/components/UpdateCard'
 import { BackupCard } from '@/components/BackupCard'
 import { StepsCard } from '@/components/StepsCard'
+import { EatBackChip, useEatBack } from '@/components/EatBackChip'
+import { withEatBack } from '@/lib/client/eatBack'
 import { IS_LOCAL } from '@/lib/client/local'
 import { mondayOf, weekBalance } from '@/lib/weekBalance'
 import { FastingCard } from '@/components/FastingCard'
@@ -148,7 +150,9 @@ export default function TodayPage() {
   const canPlan = !!targets.data?.current?.energy && !!day.data && (planned ? filledMeals <= 1 : date === today && filledMeals === 0)
   // "Heute" over the full date; an older day shows its weekday over the date, not the date twice
   const label = date === today ? t('common.today') : date === addDays(today, -1) ? t('common.yesterday') : date === addDays(today, 1) ? t('common.tomorrow') : fmt.date(date, { weekday: 'long' })
-  const tg = targets.data?.current ?? null
+  // plus part of the day's exercise, when eat-back is on (Settings → Targets, on this phone)
+  const eatBack = useEatBack(date)
+  const tg = withEatBack(targets.data?.current ?? null, eatBack)
   const totals: Totals | undefined = day.data ? (scope === 'combined' ? day.data.totals.combined : day.data.totals.food) : undefined
   const hasSupplements = !!day.data && day.data.totals.supplements.count > 0
   // the meal plan: saved meals set to this weekday, each in its meal until eaten
@@ -462,6 +466,7 @@ export default function TodayPage() {
         {canPlan && <button className="train-chip" onClick={() => setPlanOpen(true)}><Icon name="sparkles" /> {t('autoplan.chip')}</button>}
         {planned && <Link href="/shopping" className="train-chip done"><Icon name="bag" /> {t('plan.shopping')}</Link>}
         {!hiddenToday.has('training') && <TrainingChip date={date} weightKg={lastKg} />}
+        <EatBackChip kcal={eatBack} />
         {date === today && <WeekPill today={today} />}
         {targets.data?.day && (targets.data.day.delta !== 0 || targets.data.day.swapped) && <DayKindChip date={date} day={targets.data.day} />}
       </div>

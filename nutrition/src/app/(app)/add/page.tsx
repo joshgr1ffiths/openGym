@@ -1,6 +1,8 @@
 'use client'
 // Add food to a meal: the food browser with the meal set. The meal and the day sit at the top
 // as pills, so logging lunch from the breakfast screen is one tap, not a trip back.
+import { useEatBack } from '@/components/EatBackChip'
+import { withEatBack } from '@/lib/client/eatBack'
 import { useSearchParams } from 'next/navigation'
 import { useApp } from '@/components/AppProvider'
 import { defaultMeal } from '@/components/AddSheet'
@@ -48,7 +50,8 @@ export default function AddPage() {
 function LeftOver({ date }: { date: string }) {
   const { t, fmt } = useApp()
   const day = useApi<Day>(`/api/v1/diary/${date}`)
-  const tg = useApi<{ current: Targets | null }>(`/api/v1/me/targets?date=${date}`).data?.current
+  const eatBack = useEatBack(date)
+  const tg = withEatBack(useApi<{ current: Targets | null }>(`/api/v1/me/targets?date=${date}`).data?.current, eatBack)
   const totals = day.data?.totals.combined
   if (!tg || !totals) return null
   const items: { k: string; label: string; left: number; text: (v: number) => string }[] = []
