@@ -68,6 +68,8 @@ Rules:
 - Never list plates, cutlery, packaging or the same food twice.
 - searchTerms: up to 3 other names useful for searching a food database, most specific first, no repeats.
 - estimatedGrams: your rough estimate of the edible weight visible in the photo, or null if you cannot judge it. A photo never shows exact weights; give a single best guess, not a range.
+- Weights from photos are usually guessed too low. Judge size against the plate (a dinner plate is about 27 cm across, a side plate about 20 cm), the cutlery and the hand, picture how deep the food is piled, and when unsure between two weights take the higher one. Assume UK adult portions.
+- Fried, roasted or sauteed food was cooked in fat: add the cooking oil or butter as its own entry ("olive oil", about 10 to 15 g a portion) unless the food is clearly dry-cooked. Name the cooked form of a food ("boiled potatoes", "fried egg", "cooked pasta"), never the raw one.
 - portionDescription: a few words ("one slice", "half a plate") or null.
 - confidence: how sure you are about what the food IS (not its weight).
 - notes: null unless something matters for logging it, then one short sentence.
