@@ -49,6 +49,10 @@ find "$OUT" -path "$OUT/gym" -prune -o -name '*.html' -print0 | xargs -0 sed -i 
 # iOS names the home-screen icon from this tag over the manifest: one name for both sides
 find "$OUT" -path "$OUT/gym/exercise-media" -prune -o -name '*.html' -print0 | xargs -0 sed -i -E 's#(apple-mobile-web-app-title" content=")[^"]*#\1Gym \&amp; Food#'
 
+# The mailbox client (combined/inbox-client.js) on both halves: the food pages and the gym app.
+cp "$ROOT/combined/inbox-client.js" "$OUT/inbox-client.js"
+find "$OUT" -path "$OUT/gym/exercise-media" -prune -o -name '*.html' -print0 | xargs -0 sed -i 's#</head>#<script src="/inbox-client.js" defer></script></head>#'
+
 # The food side opens offline: its service worker caches every file of it (combined/make-sw.mjs)
 node "$ROOT/combined/make-sw.mjs" "$OUT"
 find "$OUT" -path "$OUT/gym" -prune -o -name '*.html' -print0 | xargs -0 sed -i "s#</head>#<script>if('serviceWorker' in navigator\&\&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('/sw.js').catch(function(){})</script></head>#"

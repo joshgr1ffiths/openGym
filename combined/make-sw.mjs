@@ -63,7 +63,7 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET') return
   const url = new URL(req.url)
   // Other sites (Open Food Facts, the AI provider) and openGym's own half are not ours to answer
-  if (url.origin !== location.origin || url.pathname === '/gym' || url.pathname.startsWith('/gym/')) return
+  if (url.origin !== location.origin || url.pathname === '/gym' || url.pathname.startsWith('/gym/') || url.pathname.startsWith('/inbox')) return
   e.respondWith((async () => {
     const c = await caches.open(CACHE)
     // Next.js adds ?_rsc=... to its page data requests; the file is the same

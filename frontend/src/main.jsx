@@ -55,6 +55,16 @@ else render()
 // uploads of what the server lacks, the local clean-up, and the plan's files kept offline.
 startMediaSync(useStore)
 if (STANDALONE) import('./lib/gf-gyms.js').then(m => m.seedGyms(useStore)).catch(() => {})
+// What the iPhone sent (combined/inbox-client.js collects it): into the log now and whenever more arrives.
+if (STANDALONE) {
+  const takeInbox = () => import('./lib/health-inbox.js').then(m => {
+    const r = m.drainInbox(useStore)
+    if (r && (r.activities || r.weights)) import('./store/useUI.js').then(u => u.useUI.getState().toast(
+      'From your iPhone: ' + [r.activities && r.activities + (r.activities === 1 ? ' activity' : ' activities'), r.weights && r.weights + (r.weights === 1 ? ' weigh-in' : ' weigh-ins')].filter(Boolean).join(', ')))
+  }).catch(() => {})
+  takeInbox()
+  window.addEventListener('gf-inbox', takeInbox)
+}
 
 // Android 15 does not resize the page for the soft keyboard; the app says how much it covers and
 // this keeps the focused field above it. Idle everywhere else.

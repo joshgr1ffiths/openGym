@@ -55,6 +55,7 @@ import { nameIn, said } from '../lib/a11y-name.js'
 import { effectiveLang } from '../lib/default-lang.js'
 import { DEMO, REPO } from '../lib/demo.js'
 import { STANDALONE } from '../lib/standalone.js'
+import { healthInboxSheet } from '../components/HealthInbox.jsx'
 import { MOBILE, isAndroid, shareExport, shareExportBlob, syncReminder } from '../lib/mobile.js'
 import { NUDGE_COPY, NUDGE_TONES, toneOf } from '../lib/nudge.js'
 import { referencedFiles } from '../lib/media-refs.js'
@@ -1297,6 +1298,8 @@ export default function Settings({ page = null, find = null, via = null, entryKe
         <Row icon="download" iconTint="var(--teal)" title={t('Import from another app')}
           subtitle={t('Strong, Hevy, FitNotes, Liftosaur, Fitbod, StrongLifts, JEFIT and more, or body weight from Apple Health')}
           accessory="chevron" onClick={() => importRef.current.click()} tour="data-apps" />
+        {STANDALONE && <Row icon="heart" iconTint="var(--red)" title={t('Apple Health')} subtitle="Steps, active calories, workouts and weigh-ins from your iPhone Shortcut"
+          accessory="chevron" onClick={healthInboxSheet} />}
         {STANDALONE && <Row icon="download" iconTint="var(--teal)" title={t('Import from Hevy')} subtitle="Paste workouts shared from Hevy as text"
           accessory="chevron" onClick={importFromHevyText} />}
         {!offline && <Row icon="key" iconTint="var(--teal)" title={t('Import from Hevy')}

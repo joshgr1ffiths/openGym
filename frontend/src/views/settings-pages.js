@@ -309,6 +309,7 @@ export const SEARCH = [
   { page: 'data', title: 'Back up to WebDAV', net: true, icon: 'cloud', tint: 'var(--blue)', kw: 'webdav nextcloud owncloud cloud backup daily automatic remote server', when: c => !c.demo },
   { page: 'data', title: 'Import backup', icon: 'download', tint: 'var(--teal)', kw: 'import restore backup json zip' },
   { page: 'data', title: 'Import from another app', icon: 'download', tint: 'var(--teal)', kw: 'strong hevy fitnotes gymmane apple health csv import' },
+  { page: 'data', title: 'Apple Health', icon: 'heart', tint: 'var(--red)', kw: 'iphone health shortcut steps calories zepp strava mailbox', when: () => STANDALONE },
   { page: 'data', title: 'Import from Hevy', icon: 'download', tint: 'var(--teal)', kw: 'hevy paste text share import', when: () => STANDALONE },
   { page: 'data', title: 'Import from Hevy', net: true, icon: 'key', tint: 'var(--teal)', kw: 'hevy api import' },
   { page: 'data', title: 'Photos & videos', icon: 'image', tint: 'var(--teal)', kw: 'media storage photos videos upload', when: c => c.hasMedia },
