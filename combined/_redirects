@@ -1,0 +1,4 @@
+# openNutrition exports one page for every recipe ("_"); any other recipe id is served that page.
+# "new" is a page of its own and must win over the catch-all below.
+/recipes/new  /recipes/new  200
+/recipes/:id  /recipes/_    200

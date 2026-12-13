@@ -1,0 +1,8 @@
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: same-origin
+  Permissions-Policy: camera=(self), microphone=(), geolocation=(self)
+
+# openGym's service worker must always be fetched fresh, so an update is picked up
+/gym/sw.js
+  Cache-Control: no-cache
