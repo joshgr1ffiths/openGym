@@ -5,6 +5,7 @@ import Icon from './Icon'
 import { useApp } from './AppProvider'
 import { useOnline } from '@/lib/client/api'
 import { flush, outboxSnapshot, subscribeOutbox } from '@/lib/client/outbox'
+import { IS_LOCAL } from '@/lib/client/local'
 
 const idle = { pending: 0, syncing: false, error: null }
 
@@ -12,7 +13,8 @@ export function OfflineBanner() {
   const { t } = useApp()
   const online = useOnline()
   const box = useSyncExternalStore(subscribeOutbox, outboxSnapshot, () => idle)
-  if (online && !box.pending) return null
+  // on-phone build: everything is saved on the phone, so being offline changes nothing
+  if (IS_LOCAL || (online && !box.pending)) return null
   const text = !online
     ? box.pending
       ? t('sync.offlineWaiting', { n: box.pending })

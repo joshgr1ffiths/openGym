@@ -7,6 +7,7 @@ import { Row, Section, toast, errorText } from '@/components/ui'
 import { ApiError } from '@/lib/client/api'
 import { saveFromApi } from '@/lib/client/saveFile'
 import { apiFetch } from '@/lib/client/transport'
+import { markBackedUp, saveGymBackup } from '@/lib/client/backupDue'
 
 export function PhoneBackup() {
   const { t } = useApp()
@@ -17,6 +18,7 @@ export function PhoneBackup() {
     setBusy('save')
     try {
       await saveFromApi('/api/local/backup', 'opennutrition-backup.tar.gz')
+      markBackedUp('food')
     } catch (e) {
       toast(errorText(e, t), true)
     } finally {
@@ -42,6 +44,7 @@ export function PhoneBackup() {
   return (
     <Section title={t('local.backupTitle')} footer={t('local.backupHint')}>
       <Row icon="download" tint="var(--blue)" title={busy === 'save' ? t('common.loading') : t('local.backup')} onClick={busy ? undefined : () => void save()} />
+      <Row icon="dumbbell" tint="var(--green)" title="Save a gym backup" onClick={() => { if (!saveGymBackup()) toast('No gym data on this phone yet', true) }} />
       <Row icon="clock" tint="var(--orange)" title={busy === 'restore' ? t('common.loading') : t('local.restore')} onClick={busy ? undefined : () => input.current?.click()} />
       <input
         ref={input}
