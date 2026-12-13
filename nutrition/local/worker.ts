@@ -4,6 +4,7 @@ import './shims/globals'
 import { ROUTES } from './routes.gen'
 import { backup, bootTimes, getDb, onBootStep, restore } from './shims/db'
 import type { FromWorker, LocalRequest, LocalResponse, ToWorker } from './protocol'
+import { setLocalGymState } from '@/modules/integration/localGym'
 
 type Handler = (req: Request, ctx: { params: Promise<Record<string, string>> }) => Promise<Response> | Response
 type RouteModule = Partial<Record<'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'HEAD' | 'OPTIONS', Handler>>
@@ -93,6 +94,7 @@ self.addEventListener('message', (ev: MessageEvent<ToWorker>) => {
   const m = ev.data
   if (m.type === 'request') void answer(m.req)
   else if (m.type === 'abort') running.get(m.id)?.abort()
+  else if (m.type === 'gym-state') setLocalGymState(m.state)
 })
 
 // open the database right away, so the first screen does not wait for the first question

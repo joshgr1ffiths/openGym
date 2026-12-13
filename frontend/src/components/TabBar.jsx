@@ -9,6 +9,7 @@ import Icon from './Icon.jsx'
 import Elapsed from './Elapsed.jsx'
 import { useConnectionTrouble } from './SyncBanner.jsx'
 import { retapTab } from '../lib/scroll-top.js'
+import { STANDALONE } from '../lib/standalone.js'
 
 // Module scope, not TabBar's render body. Declared inside it, `Tab` was a new function on every
 // render, so React saw a different component type each time and threw the button away and built a
@@ -99,7 +100,11 @@ export default function TabBar({ onStart, onPick }) {
           : <span>{S.active ? (cur === 'workout' ? t('Workout') : S.active.editingWorkoutId ? t('Edit workout') : t('Resume')) : t('Start')}</span>}
       </button>
       <Tab active={on('stats')} icon="chart" label={t('Stats')} onClick={() => switchTab('/stats')} tour="tab-stats" />
-      <Tab active={on('library')} icon="dumbbell" label={t('Exercises')} onClick={() => switchTab('/library')} tour="tab-library" />
+      {/* Combined app: the food side is openNutrition at the site root (lib/standalone.js). The
+          exercise library stays reachable from Plan and the exercise pickers. */}
+      {STANDALONE
+        ? <Tab active={false} icon="apple" label={t('Food')} onClick={() => { window.location.href = '/' }} tour="tab-food" />
+        : <Tab active={on('library')} icon="dumbbell" label={t('Exercises')} onClick={() => switchTab('/library')} tour="tab-library" />}
     </nav>
   )
 }

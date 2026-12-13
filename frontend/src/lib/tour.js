@@ -9,6 +9,9 @@
 // on the phone says nothing about the laptop. Nothing about it leaves the device.
 import { useSyncExternalStore } from 'react'
 import { t } from './i18n.js'
+// Combined app (lib/standalone.js): the Exercises tab is the Food tab there, so the stops that
+// tap it are passed over and the next one opens /library on its own.
+import { STANDALONE } from './standalone.js'
 
 const KEY = 'gym_tour_v1'
 
@@ -45,7 +48,7 @@ export const STEPS = [
   { id: 'plan-views', route: '/plan', anchor: 'plan-views' },
   { id: 'plan-body', route: '/plan', anchor: 'plan-body', when: c => c.plannedDays, optional: true },
   { id: 'plan-menu', route: '/plan', anchor: 'plan-menu' },
-  { id: 'go-library', route: '/plan', anchor: 'tab-library', go: '/library' },
+  { id: 'go-library', route: '/plan', anchor: 'tab-library', go: '/library', skip: c => STANDALONE || c.path === '/library' },
   { id: 'lib-search', route: '/library', anchor: 'lib-search' },
   { id: 'lib-filters', route: '/library', anchor: 'lib-filters' },
   { id: 'start', route: '/library', anchor: 'start', intercept: true },
@@ -100,7 +103,7 @@ const PLAN = [
 const madeEx = c => (c.S?.customEx?.length || 0) > (c.entry.customEx || 0)
 const CUSTOM = [
   { id: 'c-intro', route: null, anchor: null },
-  { id: 'c-go', route: null, anchor: 'tab-library', go: '/library' },
+  { id: 'c-go', route: null, anchor: 'tab-library', go: '/library', skip: c => STANDALONE || c.path === '/library' },
   { id: 'c-new', route: '/library', anchor: 'lib-new', open: true, until: c => c.sheets > 0 },
   { id: 'c-name', route: '/library', anchor: 'cx-name', open: true, sheet: true, lost: c => !c.sheets, back: 'c-new' },
   { id: 'c-bp', route: '/library', anchor: 'cx-bp', open: true, sheet: true, lost: c => !c.sheets, back: 'c-new' },

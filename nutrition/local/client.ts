@@ -39,7 +39,24 @@ function start(): Worker {
     waiting.clear()
   })
   worker = w
+  sendGymState(w)
   return w
+}
+
+// The combined app: openGym's data lives in this page's localStorage, which the worker cannot
+// read. It is handed over when the worker starts and again before a request whenever it changed
+// (an openGym workout finished in the other half of the site, say).
+let gymSent: string | null | undefined
+function sendGymState(w: Worker) {
+  let now: string | null = null
+  try {
+    now = localStorage.getItem('gym_state_v1')
+  } catch {
+    // storage blocked: nothing to hand over
+  }
+  if (now === gymSent) return
+  gymSent = now
+  w.postMessage({ type: 'gym-state', state: now } satisfies ToWorker)
 }
 
 /** Start the database before the first screen asks for anything. */
@@ -88,6 +105,7 @@ export async function localFetch(input: RequestInfo | URL, init?: RequestInit): 
       },
       { once: true },
     )
+    sendGymState(w)
     w.postMessage({ type: 'request', req: msg } satisfies ToWorker, msg.body ? [msg.body] : [])
   })
 }

@@ -61,7 +61,8 @@ export const TOUR: TourStep[] = [
   { id: 'where', route: '/add', anchor: ['add-where', 'add-left'] },
   { id: 'search', route: '/add', anchor: ['add-search', 'add-actions'] },
   { id: 'tabs', route: '/add', anchor: 'add-tabs' },
-  { id: 'supps', route: '/supplements', anchor: 'tab-supps' },
+  // Combined app: the Supplements tab is the Gym tab there, so this stop may find nothing to point at.
+  { id: 'supps', route: '/supplements', anchor: 'tab-supps', optional: true },
   { id: 'stats', route: '/stats', anchor: 'tab-stats' },
   { id: 'look', route: '/settings/look', anchor: 'look-today' },
   { id: 'done', route: null, anchor: null },

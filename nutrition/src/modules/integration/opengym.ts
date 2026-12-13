@@ -13,6 +13,7 @@ import type { Db } from '@/db'
 import { bodyWeights, opengymLinks, users, type OpenGymWorkout } from '@/db/schema'
 import { config } from '@/server/config'
 import { HttpError } from '@/server/http'
+import { localGymState } from './localGym'
 
 const TIMEOUT = 6000
 const STALE_MS = 3 * 60 * 60 * 1000
@@ -38,7 +39,23 @@ export function normalizeBase(raw: string): string {
   return u.origin
 }
 
+/**
+ * The combined app: openGym on the same phone, read from the state its page handed over
+ * (localGym.ts) instead of over the network. Linked by itself, no pairing code.
+ */
+export const LOCAL_BASE = 'local:opengym'
+
+function localAnswer(url: string): Response {
+  const path = url.slice(LOCAL_BASE.length)
+  const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+  const state = localGymState()
+  if (path === '/api/me') return json({ user: { name: 'openGym on this phone' } })
+  if (path === '/api/data') return state ? json({ state }) : json({ error: 'no openGym data here' }, 404)
+  return json({ error: 'not found' }, 404)
+}
+
 async function get(url: string, init: RequestInit = {}): Promise<Response> {
+  if (url.startsWith(LOCAL_BASE)) return localAnswer(url)
   try {
     return await fetch(url, { ...init, signal: AbortSignal.timeout(TIMEOUT), redirect: 'error' })
   } catch {
@@ -94,7 +111,20 @@ export async function discover(): Promise<string | null> {
   return null
 }
 
+/**
+ * The combined app links openGym by itself the first time its data is there. A link to a server
+ * made before is left alone, and nothing happens where there is no openGym next door.
+ */
+async function ensureLocalLink(db: Db, userId: string) {
+  if (!localGymState()) return
+  const [link] = await db.select({ baseUrl: opengymLinks.baseUrl }).from(opengymLinks).where(eq(opengymLinks.userId, userId))
+  if (link) return
+  await db.insert(opengymLinks).values({ userId, baseUrl: LOCAL_BASE, token: 'local', remoteName: 'openGym on this phone', lastError: null, lastSyncAt: null, imported: 0 }).onConflictDoNothing()
+  await sync(db, userId).catch(() => {})
+}
+
 export async function status(db: Db, userId: string) {
+  await ensureLocalLink(db, userId)
   const [link] = await db.select().from(opengymLinks).where(eq(opengymLinks.userId, userId))
   if (!link) return { linked: false as const, suggestion: candidates()[0] ?? null }
   return { linked: true as const, baseUrl: link.baseUrl, remoteName: link.remoteName, lastSyncAt: link.lastSyncAt, lastError: link.lastError, imported: link.imported }
@@ -286,6 +316,7 @@ async function syncGoal(db: Db, userId: string, goalKg: number | null) {
 
 /** Training days for the diary: completed workouts in a range and the plan from today on. */
 export async function training(db: Db, userId: string, from: string, to: string) {
+  await ensureLocalLink(db, userId)
   const [link] = await db.select({ workouts: opengymLinks.workouts, plan: opengymLinks.plan }).from(opengymLinks).where(eq(opengymLinks.userId, userId))
   if (!link) return { linked: false, workouts: [], plan: {} }
   return { linked: true, workouts: link.workouts.filter((w) => w.d >= from && w.d <= to), plan: link.plan }
@@ -293,9 +324,13 @@ export async function training(db: Db, userId: string, from: string, to: string)
 
 /** Sync quietly when the last one is older than a few hours (used when charts are opened). */
 export async function syncIfStale(db: Db, userId: string): Promise<void> {
-  const [link] = await db.select({ lastSyncAt: opengymLinks.lastSyncAt, lastError: opengymLinks.lastError }).from(opengymLinks).where(eq(opengymLinks.userId, userId))
+  await ensureLocalLink(db, userId)
+  const [link] = await db.select({ baseUrl: opengymLinks.baseUrl, lastSyncAt: opengymLinks.lastSyncAt, lastError: opengymLinks.lastError }).from(opengymLinks).where(eq(opengymLinks.userId, userId))
   if (!link) return
-  if (link.lastSyncAt && Date.now() - link.lastSyncAt.getTime() < STALE_MS) return
+  // openGym on this phone: reading it is free, so a workout just finished shows within a minute
+  const local = link.baseUrl === LOCAL_BASE
+  if (link.lastSyncAt && Date.now() - link.lastSyncAt.getTime() < (local ? 60_000 : STALE_MS)) return
+  if (local) return void (await sync(db, userId).catch(() => {}))
   // after a failed try, wait before the next one, so pages do not stall while openGym is down
   const tried = lastAttempt.get(userId)
   if (tried && Date.now() - tried < RETRY_MS) return

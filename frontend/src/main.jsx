@@ -16,6 +16,15 @@ import { guardFocusZoom } from './lib/viewport-zoom.js'
 import { initBuildCaps } from './lib/channel.js'
 import { startNetLog } from './lib/net-log.js'
 import { applyDisplay } from './lib/display-prefs.js'
+import { STANDALONE } from './lib/standalone.js'
+import { setOfflineBuild } from './lib/build-caps.js'
+
+// The combined app (lib/standalone.js): no server, so the guest profile is the only one, and what
+// needs a server is not offered, the way openGym Offline does it on Android.
+if (STANDALONE) {
+  setOfflineBuild(true)
+  try { localStorage.setItem('gym_guest', '1') } catch { /* private mode: the Login screen still offers it */ }
+}
 
 // App.jsx restores per-route scroll itself; the browser's own attempt races it.
 // A script that dies before the app draws would otherwise leave the boot logo lifting forever.

@@ -16,4 +16,5 @@ export interface LocalResponse {
 }
 
 export type FromWorker = { type: 'response'; res: LocalResponse } | { type: 'boot'; step: string } | { type: 'boot-error'; message: string }
-export type ToWorker = { type: 'request'; req: LocalRequest } | { type: 'abort'; id: number }
+// gym-state: openGym's localStorage state in the combined app (src/modules/integration/localGym.ts)
+export type ToWorker = { type: 'request'; req: LocalRequest } | { type: 'abort'; id: number } | { type: 'gym-state'; state: string | null }

@@ -24,7 +24,7 @@ fi
 # openGym: the normal web build. Its base is './', so it works under /gym/ as it is.
 cd "$ROOT/frontend"
 [ -d node_modules ] || npm ci --no-audit --no-fund
-npm run build
+VITE_STANDALONE=1 npm run build
 
 rm -rf "$OUT"
 mkdir -p "$OUT"
@@ -39,5 +39,18 @@ cp -R "$ROOT/frontend/dist/." "$OUT/gym/"
 node "$ROOT/scripts/catalogue/stage-media.mjs" "$OUT/gym"
 
 cp "$ROOT/combined/_redirects" "$ROOT/combined/_headers" "$OUT/"
+
+# One home-screen app for the whole site: the same manifest (scope "/") from either side, so the
+# app keeps its own window when moving between /gym/ and the food pages.
+cp "$ROOT/combined/manifest.webmanifest" "$OUT/manifest.webmanifest"
+cp "$ROOT/combined/manifest.webmanifest" "$OUT/gym/manifest.json"
+# The food pages' static export has no manifest link (the server build had a route for it)
+find "$OUT" -path "$OUT/gym" -prune -o -name '*.html' -print0 | xargs -0 sed -i 's#<head>#<head><link rel="manifest" href="/manifest.webmanifest"/>#'
+# iOS names the home-screen icon from this tag over the manifest: one name for both sides
+find "$OUT" -path "$OUT/gym/exercise-media" -prune -o -name '*.html' -print0 | xargs -0 sed -i -E 's#(apple-mobile-web-app-title" content=")[^"]*#\1Gym \&amp; Food#'
+
+# The food side opens offline: its service worker caches every file of it (combined/make-sw.mjs)
+node "$ROOT/combined/make-sw.mjs" "$OUT"
+find "$OUT" -path "$OUT/gym" -prune -o -name '*.html' -print0 | xargs -0 sed -i "s#</head>#<script>if('serviceWorker' in navigator\&\&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('/sw.js').catch(function(){})</script></head>#"
 
 echo "files: $(find "$OUT" -type f | wc -l)  size: $(du -sh "$OUT" | cut -f1)"

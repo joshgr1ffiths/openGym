@@ -6,3 +6,15 @@
 # openGym's service worker must always be fetched fresh, so an update is picked up
 /gym/sw.js
   Cache-Control: no-cache
+
+# The food side's service worker, likewise
+/sw.js
+  Cache-Control: no-cache
+
+# openNutrition's packed database files are gzip inside; served as plain bytes, so nothing on the
+# way (or the browser) unpacks them before PGlite does
+/local/seed.bundle
+  Content-Type: application/octet-stream
+
+/local/pg_trgm.bundle
+  Content-Type: application/octet-stream

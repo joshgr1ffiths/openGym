@@ -12,6 +12,7 @@ import { MOBILE, shareExport } from '../lib/mobile.js'
 import { offlineBuild } from '../lib/build-caps.js'
 import { syncMedia } from '../lib/media-sync.js'
 import { DEMO } from '../lib/demo.js'
+import { STANDALONE } from '../lib/standalone.js'
 import { askAddDeviceData, menuSheet, confirmSheet } from '../sheets.jsx'
 import { ConnectSheet, CfAccessSheet } from '../views/MobileOnboarding.jsx'
 import { passwordOn, openPasswordSignIn } from './PasswordAuth.jsx'
@@ -301,7 +302,7 @@ export function KeptChangesRows() {
     if (typeof kept === 'function') kept().then(r => { if (!gone) setRows(r || []) }).catch(() => {})
     return () => { gone = true }
   }, [kept, user?.id, rev])
-  if (DEMO) return null
+  if (DEMO || STANDALONE) return null
   // A copy kept for an account that may never come back here (its server lost it, or it was
   // deleted) is saved as a backup file, to import into another profile with "Merge them in".
   const save = async k => {

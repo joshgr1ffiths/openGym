@@ -36,7 +36,12 @@ export function TabBar() {
     <>
       <nav id="tabbar" aria-label="Main">
         {tab('/', 'house', t('tab.today'), 'tab-today')}
-        {tab('/supplements', 'pill', t('tab.supplements'), 'tab-supps')}
+        {/* Combined app: openGym lives next door at /gym/ (combined/README.md). A plain link, not
+            next/link: it is another app on the same site. Supplements stay on Today and in Settings. */}
+        <a href="/gym/" data-tour="tab-gym">
+          <Icon name="dumbbell" />
+          <span>Gym</span>
+        </a>
         <button type="button" className="tab-add" data-tour="tab-add" onClick={() => setAdding(true)} aria-haspopup="dialog">
           <span className="add-dot">
             <Icon name="plus" />
