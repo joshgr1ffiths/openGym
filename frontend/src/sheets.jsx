@@ -598,7 +598,8 @@ const effortLine = (effort, n, scale) => effort === 'none'
 // the one action where "just try it" is expensive — it's someone's entire training
 // history — so the numbers, the unit conversion and the exercises we couldn't recognise
 // are all on screen before the confirm button.
-function ImportSummary({ parsed: initial, text, close }) {
+function ImportSummary({ parsed: rawInitial, text, close, decorate }) {
+  const initial = useMemo(() => (decorate ? decorate(rawInitial) : rawInitial), [rawInitial, decorate])
   const st = useStore(s => s.S)
   // What you chose under "Check and choose" (#931, #849): the file is read again with it, so the
   // tiles and lines below show what Import will do. Nothing is written before Import.
@@ -607,7 +608,7 @@ function ImportSummary({ parsed: initial, text, close }) {
     if (text == null || !choicesChanged(choices)) return initial
     try {
       const p = parseImportFile(text, choiceOpts(S(), choices))
-      return p && !p.error ? p : initial
+      return p && !p.error ? (decorate ? decorate(p) : p) : initial
     } catch { return initial }
   }, [text, choices, initial])
   const isBW = parsed.kind === 'bodyweight'
@@ -749,6 +750,73 @@ export function importFromApp(file, onDone) {
   }
   rd.onerror = () => toast(t('Could not read that file'))
   rd.readAsText(file)
+}
+
+/* ============================ Hevy shared text (Gym & Food) ============================ */
+// Workouts copied from Hevy (Share → Copy text), pasted here: read into Hevy's CSV (lib/hevy-text.js)
+// and through the same summary as a file. First each workout gets its gym, the usual one for its
+// weekday ticked (lib/gym-visits.js).
+export function importFromHevyText() {
+  ui().openSheet(close => <HevyPasteSheet close={close} />)
+}
+
+function HevyPasteSheet({ close }) {
+  const [text, setText] = useState('')
+  const [found, setFound] = useState(null)
+  const [gymOf, setGymOf] = useState({})
+  const gyms = gymsOf(S())
+  const read = async () => {
+    const { parseHevyText } = await import('./lib/hevy-text.js')
+    const { usualGymFor } = await import('./lib/gym-visits.js')
+    const ws = parseHevyText(text)
+    if (!ws.length) { toast('No Hevy workouts found. Paste the text from Share, Copy text.'); return }
+    const pick = {}
+    ws.forEach((w, i) => { pick[i] = usualGymFor(S(), isoOf(w.start)) ?? activeGym(S())?.id ?? gyms[0]?.id ?? null })
+    setGymOf(pick)
+    setFound(ws)
+  }
+  const pasteNow = async () => { try { const v = await navigator.clipboard.readText(); if (v) setText(v) } catch { toast('Tap the box and paste instead') } }
+  const next = async () => {
+    const { hevyTextToCSV } = await import('./lib/hevy-text.js')
+    const csv = hevyTextToCSV(found)
+    let parsed
+    try { parsed = parseImportFile(csv, choiceOpts(S(), freshChoices())) } catch { parsed = null }
+    if (!parsed || parsed.error || !parsed.workouts?.length) { toast('Could not read those workouts'); return }
+    // the importer's workouts carry the day and start; the gym goes on by both
+    const key = (d, ms) => d + '|' + Math.round(ms / 60000)
+    const byKey = new Map(found.map((w, i) => {
+      const day = isoOf(w.start), mid = new Date(w.start); mid.setHours(0, 0, 0, 0)
+      return [day + '|' + Math.round((w.start - mid) / 60000), gymOf[i]]
+    }))
+    const all = gymsOf(S())
+    const decorate = p => ({ ...p, workouts: (p.workouts || []).map(w => {
+      const mid = new Date(w.d + 'T00:00:00').getTime()
+      const id = byKey.get(key(w.d, (w.start || mid) - mid))
+      const g = all.find(x => x.id === id)
+      return g ? { ...w, gym: { id: g.id, name: gymLabel(g) } } : w
+    }) })
+    close()
+    setTimeout(() => ui().openSheet(c => <ImportSummary parsed={parsed} text={csv} decorate={decorate} close={c} />), 50)
+  }
+  if (found) return <div>
+    <h3>Which gym was each one at?</h3>
+    {found.map((w, i) => <div key={i} style={{ margin: '14px 0' }}>
+      <div><b>{w.title}</b> <span className="muted small">{fmtDate(isoOf(w.start))} · {w.exercises.length} exercises</span></div>
+      {gyms.length > 0 && <Segmented className="seg-inline" value={gymOf[i]} onChange={v => setGymOf(m => ({ ...m, [i]: v }))}
+        options={gyms.map(g => ({ value: g.id, label: gymLabel(g) }))} />}
+    </div>)}
+    <Button variant="primary" style={{ width: "100%", marginTop: 8 }} onClick={next}>Next</Button>
+  </div>
+  return <div>
+    <h3>Paste from Hevy</h3>
+    <p className="small muted">In Hevy open a workout, tap Share, then Copy text. Paste one or several here.</p>
+    <textarea className="input" rows={10} autoCapitalize="off" autoCorrect="off" spellCheck={false} value={text}
+      onChange={e => setText(e.target.value)} placeholder={'Thursdays\nWednesday, Dec 9, 2026 at 13:09\n\nLeg Press (Machine)\nSet 1: 75 kg x 10'} />
+    <div className="row" style={{ gap: 8, marginTop: 12 }}>
+      <Button variant="ghost" onClick={pasteNow}>Paste</Button>
+      <Button variant="primary" style={{ flex: 1 }} disabled={!text.trim()} onClick={read}>Read workouts</Button>
+    </div>
+  </div>
 }
 
 /* ============================ import from Hevy API ============================ */
