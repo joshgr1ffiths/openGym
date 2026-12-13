@@ -82,6 +82,8 @@ import { isPaused, canPause, pauseWorkout, resumeWorkout } from '../lib/workout-
 import { SeasonDeco } from '../components/Seasonal.jsx'
 import { entryDbLoad, bellsIn, ownedWeightsFor, stepOwned } from '../lib/dumbbells.js'
 import { sessionGymView, gymsOf, activeGym, gymLabel, switchGym, reRoundOpenSets } from '../lib/gym-inventory.js'
+import { STANDALONE } from '../lib/standalone.js'
+import { usualGymFor } from '../lib/gym-visits.js'
 import { gymNoteFor } from '../lib/journal.js'
 import { exView, viewEntry, inEntryUnit, shownWeight } from '../lib/ex-unit.js'
 import { setTrendOn, setTrendsFor, trendGlyph, trendLabel } from '../lib/set-trend.js'
@@ -1315,6 +1317,26 @@ function ActiveWorkout() {
   const paused = isPaused(A)
   // Paused here, by a reload of a paused workout or on another device (#976): the timers hold too.
   useEffect(() => { if (paused) useUI.getState().pauseAuto() }, [paused])
+  // Gym & Food: a new session asks which gym you are at (with two gyms or more), the usual one for
+  // today's weekday ticked (lib/gym-visits.js). Asked once per session; the header switch stays.
+  useEffect(() => {
+    const a = useStore.getState().S.active
+    const all = gymsOf(useStore.getState().S)
+    if (!STANDALONE || !a || a.gymAsked || a.editingWorkoutId || a.backfill || all.length < 2) return
+    if ((a.entries || []).some(e => (e?.sets || []).some(x => x?.done))) return
+    update(s => { if (s.active) s.active.gymAsked = true })
+    const usual = usualGymFor(useStore.getState().S, todayISO())
+    const pick = id => update(s => {
+      if (switchGym(s, id)) reRoundOpenSets(s)
+      const g = gymsOf(s).find(x => x.id === id)
+      if (s.active && g) s.active = { ...s.active, gym: { id: g.id, name: gymLabel(g) } }
+    })
+    if (usual != null) pick(usual)
+    menuSheet({
+      title: 'Which gym are you at?',
+      items: all.map(g => ({ icon: 'house', label: gymLabel(g), on: g.id === (usual ?? activeGym(useStore.getState().S)?.id), onClick: () => pick(g.id) })),
+    })
+  }, [A.id]) // eslint-disable-line react-hooks/exhaustive-deps
   // A past workout has no rest to time — the sets were done days ago. The work timer for
   // timed sets stays, since counting a hold is how its duration gets entered.
   const startRest = (A.backfill || editing) ? () => {} : liveRest

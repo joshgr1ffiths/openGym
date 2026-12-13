@@ -16,6 +16,7 @@ import { nameIn } from '../lib/a11y-name.js'
 import { lifetimeTotals, likenessOf } from '../lib/lifetime.js'
 import { LB_KG } from '../lib/units.js'
 import CardioWeekCard from '../components/CardioWeek.jsx'
+import GymVisitsCard from '../components/GymVisits.jsx'
 import { bwSheet, goalSheet, calendarSheet, dayOverrideSheet, workoutDetailSheet, exerciseHistorySheet, WorkoutRow, bwDeltaColor, weighInsSheet } from '../sheets.jsx'
 import LineChart from '../components/LineChart.jsx'
 import WeightRate from '../components/WeightRate.jsx'
@@ -971,6 +972,7 @@ export default function Stats() {
       // Daily form (v1.4.5): vitals from the phone's health store and what the check-ins say.
       { id: 'dailyform', node: on('health') && <DailyFormCard S={S} /> },
       // Cardio minutes a week, with a goal if you set one (D#84).
+      { id: 'visits', node: workouts.length > 0 && <GymVisitsCard S={S} /> },
       { id: 'cardio', node: workouts.length > 0 && <CardioWeekCard S={S} /> },
       { id: 'activity', node: <div className="card">
       <SeasonDeco spot="stats-heatmap" />

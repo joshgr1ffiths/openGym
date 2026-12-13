@@ -31,6 +31,7 @@ export const PAGES = {
     { id: 'streak', label: 'Streak', group: 'overview', needs: 'motivation' },
     { id: 'challenges', label: 'Challenges', group: 'overview', needs: 'motivation' },
     { id: 'dailyform', label: 'Daily form', group: 'overview', needs: 'health' },
+    { id: 'visits', label: 'Gym visits', group: 'overview' },
     { id: 'cardio', label: 'Cardio', group: 'overview' },
     { id: 'activity', label: 'Activity', group: 'overview' },
     { id: 'recent', label: 'Recent workouts', group: 'overview' },
