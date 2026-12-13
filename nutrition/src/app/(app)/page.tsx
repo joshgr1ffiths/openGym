@@ -20,6 +20,8 @@ import { DayNote } from '@/components/DayNote'
 import { WhatsNew } from '@/components/WhatsNew'
 import { UpdateCard } from '@/components/UpdateCard'
 import { BackupCard } from '@/components/BackupCard'
+import { StepsCard } from '@/components/StepsCard'
+import { IS_LOCAL } from '@/lib/client/local'
 import { mondayOf, weekBalance } from '@/lib/weekBalance'
 import { FastingCard } from '@/components/FastingCard'
 import { GettingStarted } from '@/components/GettingStarted'
@@ -266,7 +268,10 @@ export default function TodayPage() {
           )}
         </section>
 
-        {date === today && <GettingStarted />}
+        {/* steps from Apple Health (on-phone build), right under the day's food */}
+        <StepsCard date={date} />
+        {/* the on-phone build has no passkeys or server to set up: the checklist is only clutter */}
+        {date === today && !IS_LOCAL && <GettingStarted />}
         {date === today && <UpdateCard />}
         {date === today && <BackupCard />}
         {date === today && <WhatsNew />}
@@ -307,7 +312,7 @@ export default function TodayPage() {
         </div>
         {day.data && day.data.meals.some((m) => m.entries.length > 0) && <Tip id="swipe-entry" icon="arrowsCycle">{t('tip.swipeEntry')}</Tip>}
         {day.data && day.data.totals.food.count === 0 && !day.data.meals.some((m) => openPlan(m.id).length) && (
-          <Empty icon="bowl" title={t('dash.emptyDay')} action={date === today ? <Link href="/settings/import" className="btn plain sm">{t('welcome.import')}</Link> : undefined}>
+          <Empty icon="bowl" title={t('dash.emptyDay')} action={date === today && !IS_LOCAL ? <Link href="/settings/import" className="btn plain sm">{t('welcome.import')}</Link> : undefined}>
             {t('dash.emptyDayHint')}
           </Empty>
         )}

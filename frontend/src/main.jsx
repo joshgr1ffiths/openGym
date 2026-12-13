@@ -55,6 +55,7 @@ else render()
 // uploads of what the server lacks, the local clean-up, and the plan's files kept offline.
 startMediaSync(useStore)
 if (STANDALONE) import('./lib/gf-gyms.js').then(m => m.seedGyms(useStore)).catch(() => {})
+if (STANDALONE) import('./lib/gf-declutter.js').then(m => m.declutter(useStore)).catch(() => {})
 // What the iPhone sent (combined/inbox-client.js collects it): into the log now and whenever more arrives.
 if (STANDALONE) {
   const takeInbox = () => import('./lib/health-inbox.js').then(m => {

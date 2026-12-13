@@ -1025,3 +1025,18 @@ body:has(.multi-bar) .app-stack > .page { padding-bottom: calc(170px + var(--sab
 .nt-warn { color: var(--orange-t); }
 .lrow.tap:disabled { opacity: 0.4; pointer-events: none; }
 .acct .lrow-s { overflow-wrap: anywhere; }
+
+/* Steps from Apple Health on Today (components/StepsCard.tsx) */
+.steps-card .steps-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.steps-card .steps-head b { font-size: 2rem; font-weight: 700; letter-spacing: -0.02em; }
+.steps-card .steps-head button { background: none; border: 0; padding: 4px 0; cursor: pointer; }
+.steps-card .sbar { height: 10px; border-radius: 99px; background: color-mix(in srgb, var(--rc-leaf, #34c759) 18%, transparent); overflow: hidden; margin: 10px 0 12px; }
+.steps-card .sbar i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, color-mix(in srgb, var(--rc-leaf, #34c759) 70%, #000), var(--rc-leaf, #34c759)); transition: width 600ms var(--ease); }
+.steps-card .steps-row { display: flex; justify-content: space-between; gap: 12px; font-size: 0.875rem; align-items: center; }
+.steps-card .steps-row span { display: inline-flex; align-items: center; gap: 4px; }
+.steps-card .steps-week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; height: 64px; margin-top: 12px; }
+.steps-card .steps-week span { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 3px; height: 100%; }
+.steps-card .steps-week i { display: block; width: 100%; max-width: 22px; border-radius: 5px; background: color-mix(in srgb, var(--rc-leaf, #34c759) 40%, transparent); }
+.steps-card .steps-week i.met { background: var(--rc-leaf, #34c759); }
+.steps-card .steps-week em { font-style: normal; font-size: 0.6875rem; color: var(--muted, #8e8e93); }
+.steps-card .steps-week span.on em { color: inherit; font-weight: 700; }
