@@ -30,7 +30,7 @@ interface Item {
   unit: string
   on: boolean
   /** the AI's own numbers for the whole amount, for a food the catalogue does not have */
-  estimate?: { name: string; grams: number | null; nutrients: Record<string, number> } | null
+  estimate?: { name: string; grams: number | null; nutrients: Record<string, number>; brand?: string | null } | null
   /** from an answer pasted out of the person's own AI chat */
   pasted?: boolean
 }
@@ -118,6 +118,8 @@ function DescribeBody({ onClose, date, meal }: { onClose: () => void; date: stri
     try {
       for (const i of chosen) {
         if (i.food) await api('/api/v1/diary/entries', { hint: { name: i.food.name, nutrients: energyOf(i) }, body: { date, mealSlot: meal, foodId: i.food.id, amount: i.amount, unit: i.unit, sourceKind: 'search', estimated: byAi } })
+        // a chain or brand item ("Domino's Meatfielder"): kept as one of your own foods, so a search finds it next time
+        else if (i.estimate!.brand && i.estimate!.grams) await logBranded(i.estimate!)
         // not in the catalogue: the AI's numbers for the whole portion, as one estimated entry
         else await api('/api/v1/diary/entries', { hint: { name: i.estimate!.name, nutrients: i.estimate!.nutrients }, body: { date, mealSlot: meal, custom: { name: i.estimate!.name, nutrients: i.estimate!.nutrients }, amount: 1, unit: 'serving', sourceKind: 'custom', estimated: true } })
       }
@@ -130,6 +132,14 @@ function DescribeBody({ onClose, date, meal }: { onClose: () => void; date: stri
     } finally {
       setBusy(false)
     }
+  }
+  async function logBranded(e: NonNullable<Item['estimate']>) {
+    const g = e.grams!
+    const per100: Record<string, number> = {}
+    for (const [k, v] of Object.entries(e.nutrients)) per100[k] = Math.round((v / g) * 1000) / 10
+    const { food } = await api<{ food: Food }>('/api/v1/foods', { body: { name: e.name, brand: e.brand, basisUnit: 'g', nutrients: per100, servings: [{ label: 'last time', quantity: Math.round(g), unit: 'g' }] } })
+    await api('/api/v1/diary/entries', { hint: { name: e.name, nutrients: e.nutrients }, body: { date, mealSlot: meal, foodId: food.id, amount: Math.round(g), unit: 'g', sourceKind: 'search', estimated: true } })
+    invalidate('/api/v1/foods?')
   }
   async function copyPrompt() {
     let language = 'English'

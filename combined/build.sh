@@ -54,8 +54,10 @@ find "$OUT" -path "$OUT/gym/exercise-media" -prune -o -name '*.html' -print0 | x
 cp "$ROOT/combined/inbox-client.js" "$OUT/inbox-client.js"
 find "$OUT" -path "$OUT/gym/exercise-media" -prune -o -name '*.html' -print0 | xargs -0 sed -i 's#</head>#<script src="/inbox-client.js" defer></script></head>#'
 
-# The food side opens offline: its service worker caches every file of it (combined/make-sw.mjs)
+# The food side opens offline: its service worker caches every file of it (combined/make-sw.mjs).
+# combined/sw-register.js registers it and reloads the app once a new deploy has taken over.
+cp "$ROOT/combined/sw-register.js" "$OUT/sw-register.js"
+find "$OUT" -path "$OUT/gym" -prune -o -name '*.html' -print0 | xargs -0 sed -i 's#</head>#<script src="/sw-register.js" defer></script></head>#'
 node "$ROOT/combined/make-sw.mjs" "$OUT"
-find "$OUT" -path "$OUT/gym" -prune -o -name '*.html' -print0 | xargs -0 sed -i "s#</head>#<script>if('serviceWorker' in navigator\&\&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('/sw.js').catch(function(){})</script></head>#"
 
 echo "files: $(find "$OUT" -type f | wc -l)  size: $(du -sh "$OUT" | cut -f1)"

@@ -23,6 +23,8 @@ const describedSchema = z.object({
       z.object({
         name: z.string().trim().min(1).max(120),
         label: z.string().trim().max(120).nullable().optional(),
+        /** the chain, restaurant or brand when one is named ("Domino's"): its own figures stand */
+        brand: z.string().trim().max(80).nullable().optional(),
         searchTerms: z.array(z.string().trim().min(1).max(80)).max(5).default([]),
         estimatedGrams: grams,
         energy: amount,
@@ -48,10 +50,11 @@ export const describedJsonSchema = {
       items: {
         type: 'object',
         additionalProperties: false,
-        required: ['name', 'label', 'searchTerms', 'estimatedGrams', 'energy', 'protein', 'carbohydrate', 'fat', 'confidence'],
+        required: ['name', 'label', 'brand', 'searchTerms', 'estimatedGrams', 'energy', 'protein', 'carbohydrate', 'fat', 'confidence'],
         properties: {
           name: { type: 'string' },
           label: { type: ['string', 'null'] },
+          brand: { type: ['string', 'null'] },
           searchTerms: { type: 'array', items: { type: 'string' }, maxItems: 3 },
           estimatedGrams: { type: ['number', 'null'] },
           energy: { type: ['number', 'null'] },
@@ -76,6 +79,8 @@ Rules:
 - One entry per distinct food or drink, as eaten. A composed dish (pizza, burger, lasagne, curry with rice named as one dish) is ONE entry.
 - name: the food in plain English as a food database would call it ("cooked white rice", "grilled chicken breast", "spaghetti bolognese").
 - label: ${lang ? `the food's everyday name in ${lang}` : 'the same as name'}.
+- The person lives in the United Kingdom: think of UK foods, UK products and UK portion sizes.
+- brand: when the words name a restaurant, takeaway chain, cafe or branded product ("Domino's", "Greggs", "Nando's", "McDonald's", "Tesco meal deal"), the brand as it is usually written; otherwise null. For a branded item, name is the item as the brand calls it with its size but not how much was eaten ("Meatfielder pizza, large"; the amount goes in estimatedGrams), and energy, protein, carbohydrate and fat follow that brand's own published UK nutrition information for exactly the amount eaten (count slices, sides and dips). When you do not know the brand's figures, give your best estimate for that item as the brand serves it in the UK, and set confidence to low.
 - searchTerms: up to 3 other English names for a food database, most specific first.
 - estimatedGrams: the edible weight eaten (millilitres for a drink). Use the amount when one is given ("200 g", "two slices", "a can"); otherwise a usual portion for an adult, larger or smaller when the words say so ("a big plate", "a few bites"). One best guess, never a range.
 - energy (kcal), protein, carbohydrate, fat (grams): your best estimate for that whole amount, not per 100 g.
@@ -96,7 +101,7 @@ export interface DescribedItem {
   amount: number | null
   unit: string
   /** the model's own numbers for the whole amount: used when the catalogue has no such food */
-  estimate: { name: string; grams: number | null; nutrients: Record<string, number> } | null
+  estimate: { name: string; grams: number | null; nutrients: Record<string, number>; brand?: string | null } | null
 }
 
 const round1 = (n: number) => Math.round(n * 10) / 10
@@ -127,8 +132,13 @@ export async function describeWithAi(db: Db, user: User, text: string): Promise<
     // only macros: the energy follows from them
     if (nutrients.energy === undefined && nutrients.protein !== undefined && nutrients.carbohydrate !== undefined && nutrients.fat !== undefined) nutrients.energy = Math.round(nutrients.protein * 4 + nutrients.carbohydrate * 4 + nutrients.fat * 9)
     const label = f.label?.trim() || f.name
-    const estimate = nutrients.energy !== undefined ? { name: label, grams: f.estimatedGrams, nutrients } : null
-    const [hit] = await matchCandidate(db, user.id, f)
+    const brand = f.brand?.trim() || null
+    const estimate = nutrients.energy !== undefined ? { name: label, grams: f.estimatedGrams, nutrients, brand } : null
+    // a named chain or brand: its own figures, never a generic table food that merely shares a word
+    // (one of the person's own foods saved under that brand earlier is fine)
+    const found = await matchCandidate(db, user.id, f)
+    let hit: (typeof found)[number] | undefined = found[0]
+    if (brand && estimate && !(hit?.source === 'user' && hit.brand?.toLowerCase() === brand.toLowerCase())) hit = undefined
     let amount: number | null = null
     let unit = 'g'
     if (hit && f.estimatedGrams) {
