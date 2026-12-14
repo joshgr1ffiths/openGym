@@ -36,12 +36,6 @@ function ago(at: number | undefined): string | null {
   return d === 1 ? 'yesterday' : `${d} days ago`
 }
 
-/** Monday of the week that holds iso (YYYY-MM-DD). */
-function mondayOf(iso: string): string {
-  const d = new Date(iso + 'T12:00:00')
-  return addDays(iso, -((d.getDay() + 6) % 7))
-}
-
 export function StepsCard({ date }: { date: string }) {
   const [health, setHealth] = useState<Health | null>(null)
   const [goal, setGoal] = useState(10000)
@@ -79,9 +73,9 @@ export function StepsCard({ date }: { date: string }) {
   const steps = health!.steps?.[date]
   const kcal = health!.kcal?.[date]
   const pct = steps ? Math.min(100, (steps / goal) * 100) : 0
-  const mon = mondayOf(date)
+  // the seven days up to the one on screen, so a Monday still shows a week
   const week = Array.from({ length: 7 }, (_, i) => {
-    const d = addDays(mon, i)
+    const d = addDays(date, i - 6)
     return { d, n: health!.steps?.[d] ?? 0 }
   })
   const top = Math.max(goal, ...week.map((w) => w.n))
@@ -114,7 +108,7 @@ export function StepsCard({ date }: { date: string }) {
       </div>
       <div className="steps-row">
         <span><Icon name="flame" /> <b className="num">{kcal != null ? Math.round(kcal).toLocaleString('en-GB') : '–'}</b> active kcal</span>
-        {avg > 0 && <span className="muted">Week avg <b className="num">{avg.toLocaleString('en-GB')}</b></span>}
+        {avg > 0 && <span className="muted">7-day avg <b className="num">{avg.toLocaleString('en-GB')}</b></span>}
       </div>
       <div className="steps-week" aria-hidden>
         {week.map((w) => (

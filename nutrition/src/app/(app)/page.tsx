@@ -246,6 +246,9 @@ export default function TodayPage() {
 
         {day.error && <ErrorBox error={day.error} onRetry={day.reload} t={t} stale={!!day.data} />}
 
+        {/* steps from Apple Health (on-phone build), first thing on the day */}
+        <StepsCard date={date} />
+
         {/* overview: swipe sideways for the day before or after */}
         <section className="card overview" ref={card} data-tour="overview" aria-labelledby="ov-h" aria-roledescription={t('dash.swipeHint')}>
           <h2 id="ov-h" className="flex justify-between items-center gap-2 min-h-[38px]">
@@ -272,8 +275,6 @@ export default function TodayPage() {
           )}
         </section>
 
-        {/* steps from Apple Health (on-phone build), right under the day's food */}
-        <StepsCard date={date} />
         {/* the on-phone build has no passkeys or server to set up: the checklist is only clutter */}
         {date === today && !IS_LOCAL && <GettingStarted />}
         {date === today && <UpdateCard />}

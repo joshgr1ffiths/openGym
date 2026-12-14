@@ -21,6 +21,8 @@
     hadOne = true
   })
   navigator.serviceWorker.register('/sw.js').then(function (reg) {
+    // finish caching the app for offline use, in case the last start was too short for it
+    navigator.serviceWorker.ready.then(function (r) { if (r.active) r.active.postMessage({ type: 'fill' }) }).catch(function () {})
     document.addEventListener('visibilitychange', function () {
       if (document.visibilityState !== 'visible') return
       if (pending) return reload()

@@ -8,7 +8,7 @@
 //   workout|<start>|<end>|<type>|<source>|<km>   a workout (start and end as dates with times)
 //   weight|<when>|82.4 kg              a weigh-in
 // Dates may be ISO ("2026-12-13", "2026-12-13T07:30:00Z") or as Shortcuts writes them
-// ("13 Dec 2026", "13 Dec 2026 at 07:30"). Numbers may carry thousands commas and units.
+// ("13 Dec 2026", "13 Dec 2026 at 07:30", and on a UK iPhone "13/12/2026, 12:00": day first). Numbers may carry thousands commas and units.
 //
 // Kept in this browser (localStorage):
 //   gf_inbox_key     the mailbox key           gf_inbox_after  the newest item collected
@@ -28,6 +28,20 @@
     if (/^\d{4}-\d{2}-\d{2}[T ]\d{1,2}:\d{2}/.test(v)) {
       var t = Date.parse(v.replace(' ', 'T'))
       if (!isNaN(t)) return new Date(t)
+    }
+    // 13/12/2026 · 13.12.2026 · 13-12-2026, with a time or not: day first (a UK phone), unless the
+    // second number cannot be a month
+    var dm = v.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})(.*)$/)
+    if (dm) {
+      var a = +dm[1], b = +dm[2], dd = a, mm = b
+      if (b > 12 && a <= 12) { dd = b; mm = a }
+      if (mm < 1 || mm > 12 || dd < 1 || dd > 31) return null
+      var hh = 12, mn = 0, tt = dm[4].match(/(\d{1,2})[:.](\d{2})(?::\d{2})?\s*([AaPp][Mm])?/)
+      if (tt) {
+        hh = +tt[1]; mn = +tt[2]
+        if (tt[3]) { var pm2 = /p/i.test(tt[3]); if (pm2 && hh < 12) hh += 12; if (!pm2 && hh === 12) hh = 0 }
+      }
+      return new Date(+dm[3], mm - 1, dd, hh, mn)
     }
     var m = v.match(/^(?:[A-Za-z]+,?\s+)?(\d{1,2})\s+([A-Za-z]{3})[a-z]*\.?,?\s+(\d{4})(.*)$/) ||
       v.match(/^(?:[A-Za-z]+,?\s+)?([A-Za-z]{3})[a-z]*\.?\s+(\d{1,2}),?\s+(\d{4})(.*)$/)
@@ -78,42 +92,59 @@
   var keyNow = function () { try { return localStorage.getItem('gf_inbox_key') || '' } catch (e) { return '' } }
 
   // One upload into the stores above. Pure enough to test: takes and returns the stores.
-  function take(item, stores) {
+  // healthOnly: a second read of uploads already taken once, for their steps and calories only
+  function take(item, stores, healthOnly) {
     var health = stores.health, gym = stores.gym, advice = stores.advice
     if (item.kind === 'health') {
       var p = parseHealthLines(item.body)
       p.steps.forEach(function (x) { health.steps[x.d] = x.n })
       p.kcal.forEach(function (x) { health.kcal[x.d] = x.n })
+      if (healthOnly) { health.last = { id: item.id, at: item.at, steps: p.steps.length, kcal: p.kcal.length }; return stores }
       if (p.workouts.length || p.weights.length) gym.push({ id: item.id, at: item.at, workouts: p.workouts, weights: p.weights })
       health.last = { id: item.id, at: item.at, steps: p.steps.length, kcal: p.kcal.length, workouts: p.workouts.length, weights: p.weights.length }
-    } else if (item.kind === 'advice') {
+    } else if (item.kind === 'advice' && !healthOnly) {
       advice.push({ id: item.id, at: item.at, body: item.body })
     }
     return stores
   }
 
+  // A newer reader than the one that took the uploads in: read them all once more (they stay in the
+  // mailbox 45 days), steps and calories only, so nothing on the gym side comes in twice.
+  // gf_inbox_after only ever moves forward, so a replay cut short simply starts over next time.
+  var READER = 2
   var busy = null
   function pull() {
     var key = keyNow()
     if (!key || busy || (typeof navigator !== 'undefined' && navigator.onLine === false)) return busy || Promise.resolve(null)
-    busy = fetch('/inbox/pull?after=' + encodeURIComponent(get('gf_inbox_after', '') || ''), { headers: { authorization: 'Bearer ' + key }, cache: 'no-store' })
-      .then(function (r) { return r.ok ? r.json() : Promise.reject(new Error('http ' + r.status)) })
-      .then(function (res) {
-        var items = (res && res.items) || []
-        var stores = { health: get('gf_health', null) || { steps: {}, kcal: {} }, gym: get('gf_inbox_gym', []), advice: get('gf_inbox_advice', []) }
-        items.forEach(function (it) { take(it, stores) })
-        // keep about four months of days
-        var cut = isoDay(new Date(Date.now() - 120 * 864e5))
-        ;['steps', 'kcal'].forEach(function (k) { Object.keys(stores.health[k]).forEach(function (d) { if (d < cut) delete stores.health[k][d] }) })
-        stores.health.at = Date.now()
-        set('gf_health', stores.health)
-        set('gf_inbox_gym', stores.gym)
-        set('gf_inbox_advice', stores.advice)
-        if (items.length) set('gf_inbox_after', items[items.length - 1].id)
-        try { root.dispatchEvent(new CustomEvent('gf-inbox', { detail: { items: items.length } })) } catch (e) { /* old browser */ }
-        if (res && res.more) { busy = null; return pull() }
-        return items.length
-      })
+    var replay = (get('gf_inbox_reader', 1) || 1) < READER
+    // with a replay, everything up to here was taken in before: its health lines only
+    var upto = replay ? get('gf_inbox_after', '') || '' : ''
+    var after = replay ? '' : get('gf_inbox_after', '') || ''
+    var total = 0
+    function page() {
+      return fetch('/inbox/pull?after=' + encodeURIComponent(after), { headers: { authorization: 'Bearer ' + key }, cache: 'no-store' })
+        .then(function (r) { return r.ok ? r.json() : Promise.reject(new Error('http ' + r.status)) })
+        .then(function (res) {
+          var items = (res && res.items) || []
+          var stores = { health: get('gf_health', null) || { steps: {}, kcal: {} }, gym: get('gf_inbox_gym', []), advice: get('gf_inbox_advice', []) }
+          items.forEach(function (it) { take(it, stores, !!upto && it.id <= upto) })
+          // keep about four months of days
+          var cut = isoDay(new Date(Date.now() - 120 * 864e5))
+          ;['steps', 'kcal'].forEach(function (k) { Object.keys(stores.health[k]).forEach(function (d) { if (d < cut) delete stores.health[k][d] }) })
+          stores.health.at = Date.now()
+          set('gf_health', stores.health)
+          set('gf_inbox_gym', stores.gym)
+          set('gf_inbox_advice', stores.advice)
+          if (items.length) after = items[items.length - 1].id
+          if (after > (get('gf_inbox_after', '') || '')) set('gf_inbox_after', after)
+          total += items.length
+          if (res && res.more && items.length) return page()
+          if (replay) set('gf_inbox_reader', READER)
+          try { root.dispatchEvent(new CustomEvent('gf-inbox', { detail: { items: total } })) } catch (e) { /* old browser */ }
+          return total
+        })
+    }
+    busy = page()
       .catch(function () { return null })
       .then(function (n) { busy = null; return n })
     return busy
