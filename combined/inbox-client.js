@@ -3,8 +3,12 @@
 // and food pages both load it from /inbox-client.js.
 //
 // What the Shortcut sends is text, one thing per line, fields split by "|":
-//   steps|2026-12-13|8532              the day's steps (Health's own total, double counts left out)
+//   steps|2026-12-13|8532              the day's steps
 //   kcal|2026-12-13|512                the day's active energy, kcal
+//   steps|2026-12-13|5600|iphone       the same from one source only (one line per source and day)
+// Shortcuts adds up every source's samples, so an iPhone and a watch together count a walk twice.
+// With a source on the line, the day keeps the highest source instead of the sum: the iPhone on a
+// day without the watch, the watch on a day it was worn.
 //   workout|<start>|<end>|<type>|<source>|<km>   a workout (start and end as dates with times)
 //   weight|<when>|82.4 kg              a weigh-in
 // Dates may be ISO ("2026-12-13", "2026-12-13T07:30:00Z") or as Shortcuts writes them
@@ -72,7 +76,7 @@
       var k = (f[0] || '').toLowerCase()
       if (k === 'steps' || k === 'kcal' || k === 'energy') {
         var d = when(f[1]), n = num(f[2])
-        if (d && n != null && n >= 0) out[k === 'steps' ? 'steps' : 'kcal'].push({ d: isoDay(d), n: Math.round(n) })
+        if (d && n != null && n >= 0) out[k === 'steps' ? 'steps' : 'kcal'].push({ d: isoDay(d), n: Math.round(n), src: (f[3] || '').toLowerCase() })
       } else if (k === 'workout') {
         var s = when(f[1]), e = when(f[2])
         if (s && e && e > s) out.workouts.push({ start: s.getTime(), end: e.getTime(), type: f[3] || '', source: f[4] || '', km: num(f[5]) || 0 })
@@ -92,13 +96,29 @@
   var keyNow = function () { try { return localStorage.getItem('gf_inbox_key') || '' } catch (e) { return '' } }
 
   // One upload into the stores above. Pure enough to test: takes and returns the stores.
+  // One upload's lines into { day: n }: per day the highest source, or the plain total when the
+  // lines name no source. A day in this upload replaces what an older upload said about it.
+  function dayTotals(lines, into) {
+    var byDay = {}
+    lines.forEach(function (x) {
+      var day = byDay[x.d] || (byDay[x.d] = { plain: null, best: null })
+      if (x.src) day.best = Math.max(day.best || 0, x.n)
+      else day.plain = (day.plain || 0) + x.n
+    })
+    Object.keys(byDay).forEach(function (d) {
+      var day = byDay[d]
+      into[d] = day.best != null ? day.best : day.plain
+    })
+    return into
+  }
+
   // healthOnly: a second read of uploads already taken once, for their steps and calories only
   function take(item, stores, healthOnly) {
     var health = stores.health, gym = stores.gym, advice = stores.advice
     if (item.kind === 'health') {
       var p = parseHealthLines(item.body)
-      p.steps.forEach(function (x) { health.steps[x.d] = x.n })
-      p.kcal.forEach(function (x) { health.kcal[x.d] = x.n })
+      dayTotals(p.steps, health.steps)
+      dayTotals(p.kcal, health.kcal)
       if (healthOnly) { health.last = { id: item.id, at: item.at, steps: p.steps.length, kcal: p.kcal.length }; return stores }
       if (p.workouts.length || p.weights.length) gym.push({ id: item.id, at: item.at, workouts: p.workouts, weights: p.weights })
       health.last = { id: item.id, at: item.at, steps: p.steps.length, kcal: p.kcal.length, workouts: p.workouts.length, weights: p.weights.length }
@@ -150,7 +170,7 @@
     return busy
   }
 
-  root.gfInboxLib = { parseHealthLines: parseHealthLines, when: when, num: num, take: take }
+  root.gfInboxLib = { parseHealthLines: parseHealthLines, when: when, num: num, take: take, dayTotals: dayTotals }
   root.gfInbox = { pull: pull, key: keyNow }
   if (typeof document !== 'undefined' && typeof fetch === 'function') {
     pull()

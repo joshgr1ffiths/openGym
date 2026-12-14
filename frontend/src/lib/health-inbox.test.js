@@ -19,8 +19,8 @@ nonsense line`
 describe('Health lines from the Shortcut', () => {
   it('reads steps, energy, workouts and weigh-ins', () => {
     const p = lib.parseHealthLines(TEXT)
-    expect(p.steps).toEqual([{ d: '2026-12-13', n: 8532 }])
-    expect(p.kcal).toEqual([{ d: '2026-12-13', n: 512 }])
+    expect(p.steps).toEqual([{ d: '2026-12-13', n: 8532, src: '' }])
+    expect(p.kcal).toEqual([{ d: '2026-12-13', n: 512, src: '' }])
     expect(p.workouts).toHaveLength(5)
     expect(p.workouts[2].end - p.workouts[2].start).toBe(50 * 60e3)
     expect(p.weights[0]).toMatchObject({ d: '2026-12-13', w: 82.4 })
@@ -56,5 +56,18 @@ describe('Health lines from the Shortcut', () => {
     // the same upload again adds nothing
     expect(applyUpload(S, { workouts: p.workouts, weights: p.weights }, new Date('2026-12-13T12:00:00').getTime()).activities).toBe(0)
     expect(S.bodyweight[0].ins).toHaveLength(1)
+  })
+
+  it('reads a UK iPhone\'s dates, day first', () => {
+    const p = lib.parseHealthLines('Steps |06/12/2026, 12:00|38257\nkcal | 13 Dec 2026 at 22:04| 733.8\n0')
+    expect(p.steps.map(x => [x.d, x.n])).toEqual([['2026-12-06', 38257]])
+    expect(p.kcal.map(x => [x.d, x.n])).toEqual([['2026-12-13', 734]])
+  })
+
+  it('keeps the highest source of a day instead of adding them up', () => {
+    const stores = { health: { steps: { '2026-12-14': 10631 }, kcal: {} }, gym: [], advice: [] }
+    lib.take({ id: 'a', kind: 'health', at: 1, body: 'steps|14/12/2026|5600|iPhone\nsteps|14/12/2026|5031|Zepp\nkcal|14/12/2026|400|iPhone\nkcal|14/12/2026|520|Zepp' }, stores)
+    expect(stores.health.steps['2026-12-14']).toBe(5600)
+    expect(stores.health.kcal['2026-12-14']).toBe(520)
   })
 })
