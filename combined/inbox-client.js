@@ -76,7 +76,8 @@
       var k = (f[0] || '').toLowerCase()
       if (k === 'steps' || k === 'kcal' || k === 'energy') {
         var d = when(f[1]), n = num(f[2])
-        if (d && n != null && n >= 0) out[k === 'steps' ? 'steps' : 'kcal'].push({ d: isoDay(d), n: Math.round(n), src: (f[3] || '').toLowerCase() })
+        // v unrounded: a raw sample can be half a kcal, and thousands of them make the day
+        if (d && n != null && n >= 0) out[k === 'steps' ? 'steps' : 'kcal'].push({ d: isoDay(d), n: Math.round(n), v: n, src: (f[3] || '').toLowerCase() })
       } else if (k === 'workout') {
         var s = when(f[1]), e = when(f[2])
         if (s && e && e > s) out.workouts.push({ start: s.getTime(), end: e.getTime(), type: f[3] || '', source: f[4] || '', km: num(f[5]) || 0 })
@@ -96,18 +97,22 @@
   var keyNow = function () { try { return localStorage.getItem('gf_inbox_key') || '' } catch (e) { return '' } }
 
   // One upload into the stores above. Pure enough to test: takes and returns the stores.
-  // One upload's lines into { day: n }: per day the highest source, or the plain total when the
-  // lines name no source. A day in this upload replaces what an older upload said about it.
+  // One upload's lines into { day: n }. Lines that name a source are added up per source (one
+  // line a day, or every raw sample) and the day keeps its highest source; lines without one are
+  // added up as they are. A day in this upload replaces what an older upload said about it.
   function dayTotals(lines, into) {
     var byDay = {}
     lines.forEach(function (x) {
-      var day = byDay[x.d] || (byDay[x.d] = { plain: null, best: null })
-      if (x.src) day.best = Math.max(day.best || 0, x.n)
-      else day.plain = (day.plain || 0) + x.n
+      var day = byDay[x.d] || (byDay[x.d] = { plain: null, src: null })
+      var v = x.v != null ? x.v : x.n
+      if (x.src) { day.src = day.src || {}; day.src[x.src] = (day.src[x.src] || 0) + v }
+      else day.plain = (day.plain || 0) + v
     })
     Object.keys(byDay).forEach(function (d) {
       var day = byDay[d]
-      into[d] = day.best != null ? day.best : day.plain
+      var best = null
+      if (day.src) Object.keys(day.src).forEach(function (k) { if (best == null || day.src[k] > best) best = day.src[k] })
+      into[d] = Math.round(best != null ? best : day.plain)
     })
     return into
   }

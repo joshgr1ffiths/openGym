@@ -8,7 +8,7 @@
 //
 // Items are kept 45 days (KV expiry). Everything else goes to the static assets.
 const KEEP_S = 45 * 86400
-const MAX_BODY = 256 * 1024
+const MAX_BODY = 2 * 1024 * 1024 // a week of raw Health samples, one line each
 const KINDS = new Set(['health', 'advice', 'note'])
 
 const json = (data, status = 200) => new Response(JSON.stringify(data), {

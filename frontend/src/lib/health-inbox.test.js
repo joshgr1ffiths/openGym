@@ -19,8 +19,8 @@ nonsense line`
 describe('Health lines from the Shortcut', () => {
   it('reads steps, energy, workouts and weigh-ins', () => {
     const p = lib.parseHealthLines(TEXT)
-    expect(p.steps).toEqual([{ d: '2026-12-13', n: 8532, src: '' }])
-    expect(p.kcal).toEqual([{ d: '2026-12-13', n: 512, src: '' }])
+    expect(p.steps).toEqual([{ d: '2026-12-13', n: 8532, v: 8532, src: '' }])
+    expect(p.kcal.map(x => [x.d, x.n, x.src])).toEqual([['2026-12-13', 512, '']])
     expect(p.workouts).toHaveLength(5)
     expect(p.workouts[2].end - p.workouts[2].start).toBe(50 * 60e3)
     expect(p.weights[0]).toMatchObject({ d: '2026-12-13', w: 82.4 })
@@ -69,5 +69,18 @@ describe('Health lines from the Shortcut', () => {
     lib.take({ id: 'a', kind: 'health', at: 1, body: 'steps|14/12/2026|5600|iPhone\nsteps|14/12/2026|5031|Zepp\nkcal|14/12/2026|400|iPhone\nkcal|14/12/2026|520|Zepp' }, stores)
     expect(stores.health.steps['2026-12-14']).toBe(5600)
     expect(stores.health.kcal['2026-12-14']).toBe(520)
+  })
+
+  it('adds up raw samples per source, then keeps the highest source', () => {
+    const stores = { health: { steps: {}, kcal: {} }, gym: [], advice: [] }
+    const body = [
+      'Steps|14/12/2026, 08:10|1200|Josh’s iPhone', 'Steps|14/12/2026, 12:40|2400|Josh’s iPhone', 'Steps|14/12/2026, 18:05|2000|Josh’s iPhone',
+      'Steps|14/12/2026, 08:11|1150|Zepp', 'Steps|14/12/2026, 12:41|2380|Zepp',
+      'Steps|13/12/2026, 10:00|900|Josh’s iPhone',
+      'kcal|14/12/2026, 08:10|0.6|Zepp', 'kcal|14/12/2026, 08:11|0.6|Zepp', 'kcal|14/12/2026, 08:12|0.6|Zepp',
+    ].join('\n')
+    lib.take({ id: 'b', kind: 'health', at: 1, body }, stores)
+    expect(stores.health.steps).toEqual({ '2026-12-14': 5600, '2026-12-13': 900 })
+    expect(stores.health.kcal['2026-12-14']).toBe(2)
   })
 })
